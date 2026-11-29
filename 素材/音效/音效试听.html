@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>音效试听 —— 鱼游戏</title>
+<style>
+ body { background:#14161c; color:#dfe4ee; font:14px/1.6 system-ui,"Segoe UI",sans-serif;
+        margin:0; padding:28px 34px 60px; max-width:1120px; }
+ h1 { font-size:19px; margin:0 0 4px; }
+ .sub { color:#8b93a7; font-size:13px; margin-bottom:22px; }
+ .bar { display:flex; gap:10px; margin-bottom:22px; flex-wrap:wrap; }
+ button { background:#242a38; color:#dfe4ee; border:1px solid #39415a; border-radius:6px;
+   padding:7px 15px; cursor:pointer; font-size:13px; font-family:inherit; }
+ button:hover { background:#2f3749; border-color:#4d5878; }
+ button:active { background:#3a4460; }
+ button.playing { background:#2c5c47; border-color:#4d9b78; }
+ .r { display:grid; grid-template-columns:78px 76px 84px 1fr; gap:12px; align-items:center;
+   padding:9px 12px; border-bottom:1px solid #232936; }
+ .r:hover { background:#1a1e28; }
+ .n { font:12px ui-monospace,Consolas,monospace; color:#6fb4ff; }
+ .cn { font-weight:600; }
+ .d { color:#8b93a7; font-size:12.5px; }
+ .stat { margin-top:20px; padding:12px 14px; background:#1a1e28; border-radius:6px;
+   font:12px ui-monospace,Consolas,monospace; color:#9aa3b8; white-space:pre-wrap; }
+ #bgm { margin:26px 0 10px; padding:16px; background:#1a1e28; border-radius:8px; border:1px solid #262d3d; }
+</style>
+<h1>音效试听</h1>
+<div class="sub">19 个音效 + 1 段 BGM。点「播放」听单个，点「全部连播」听整体节奏。<br>
+音频是引擎现算的，不加载任何文件 —— 双击这个 html 就能听，不用起服务器。</div>
+
+<div class="bar">
+  <button id="all">&#9654; 全部连播</button>
+  <button id="stop">&#9632; 停止</button>
+  <button id="vary">换一个随机变体</button>
+</div>
+
+<div id="bgm">
+  <b>BGM</b> — 19.2 秒循环 / 100BPM / 8 小节 / C-Am-F-G-C-Am-Dm-G / 五声音阶
+  <div style="color:#8b93a7;font-size:12.5px;margin:4px 0 10px">
+    三角波为主，谐波衰减快、不扎耳朵。旋律压在 2kHz 以下，把高频让给音效。
+    后四小节主旋律降八度重复，避免八小节完全一样。
+  </div>
+  <button data-bgm="1">&#9654; 播放 BGM（循环）</button>
+</div>
+
+<div id="list">
+<div class="r"><div class="n">throw</div><div class="cn">投掷</div><button data-k="throw">&#9654; 播放</button><div class="d">3.4k→900 的破风带 + 鱼线细高频。鱼脱手飞出去，0.08 秒，不留尾巴</div></div>
+<div class="r"><div class="n">fly</div><div class="cn">小飞鱼</div><button data-k="fly">&#9654; 播放</button><div class="d">2.3k→1.75k 的亮弧线。飞鱼不往上飘也不往下掉，所以走向接近平</div></div>
+<div class="r"><div class="n">hit</div><div class="cn">命中</div><button data-k="hit">&#9654; 播放</button><div class="d">全频噪声 + 430→145 下降 + 高频颗粒，attack 1.5ms。这是力量和实心感</div></div>
+<div class="r"><div class="n">slap</div><div class="cn">咸鱼拍</div><button data-k="slap">&#9654; 播放</button><div class="d">湿黏：中频是黏、低频是闷响。不是干净的一巴掌脆响</div></div>
+<div class="r"><div class="n">clang</div><div class="cn">铁桶挡</div><button data-k="clang">&#9654; 播放</button><div class="d">金属六振荡器 + 快速衰减，0.24 秒收住。再长连打就会糊成一片</div></div>
+<div class="r"><div class="n">shield</div><div class="cn">铁桶碎</div><button data-k="shield">&#9654; 播放</button><div class="d">金属崩裂 + 宽频碎片 + 低频下坠。比挡下长、比挡下乱</div></div>
+<div class="r"><div class="n">boom</div><div class="cn">刺豚爆</div><button data-k="boom">&#9654; 播放</button><div class="d">爆裂头 + 120→38 极低频冲击 + 碎屑 + 轰鸣尾。低频给胸腔，中频给撕裂</div></div>
+<div class="r"><div class="n">bite</div><div class="cn">鲨鱼咬（现役）</div><button data-k="bite">&#9654; 播放</button><div class="d">三下咬合：0ms 咬住 / 58ms 再嚼 / 112ms 收尾，后面拖 78→44Hz 咽下。闷、湿、不脆</div></div>
+<div class="r"><div class="n">biteA</div><div class="cn">鲨鱼A · 一口闷</div><button data-k="biteA">&#9654; 播放</button><div class="d">只有一记重的咬合，然后整口咽下去。没有第二第三下，闷到底</div></div>
+<div class="r"><div class="n">biteB</div><div class="cn">鲨鱼B · 嚼嚼嚼</div><button data-k="biteB">&#9654; 播放</button><div class="d">四下快的，38ms 一拍。碎、连、密，节奏本身就是笑点</div></div>
+<div class="r"><div class="n">biteC</div><div class="cn">鲨鱼C · 撕咬</div><button data-k="biteC">&#9654; 播放</button><div class="d">高频先裂开（牙切进肉），低频随后压上来，碎骨颗粒垫底。三个里最凶</div></div>
+<div class="r"><div class="n">spawn</div><div class="cn">怪出场</div><button data-k="spawn">&#9654; 播放</button><div class="d">破水 900→400 往下落 + 320Hz 水声 + 145→92Hz 喉音。威胁登场必须下沉，上扬就成了 UI 提示音</div></div>
+<div class="r"><div class="n">death</div><div class="cn">怪死亡</div><button data-k="death">&#9654; 播放</button><div class="d">820→155 向下扫 + 噪声散开。打碎了必须下坠</div></div>
+<div class="r"><div class="n">boss</div><div class="cn">房子出动</div><button data-k="boss">&#9654; 播放</button><div class="d">先撞地砸下来再由低频轰鸣推上来，加两个相差大二度的锯齿制造不协和</div></div>
+<div class="r"><div class="n">wood</div><div class="cn">船被啃</div><button data-k="wood">&#9654; 播放</button><div class="d">modal 非谐比 1:2.7:5.4，这是木板真实的共振模式</div></div>
+<div class="r"><div class="n">flee</div><div class="cn">被熏跑</div><button data-k="flee">&#9654; 播放</button><div class="d">噪声上扬 + 320→900 滑音。跑掉是好事所以往上走</div></div>
+<div class="r"><div class="n">catch</div><div class="cn">钓到鱼</div><button data-k="catch">&#9654; 播放</button><div class="d">落水：190→82Hz 的闷响 + 水面崩开的宽频溅射。鱼出海进篮是扑通，不是水滴</div></div>
+<div class="r"><div class="n">up</div><div class="cn">上限提升</div><button data-k="up">&#9654; 播放</button><div class="d">大三和弦琶音上行（C-E-G-C），获得类必须往上</div></div>
+<div class="r"><div class="n">charge</div><div class="cn">蓄力</div><button data-k="charge">&#9654; 播放</button><div class="d">噪声带通持续 400→3200 上扬，故意不给 attack，让它涨起来</div></div>
+<div class="r"><div class="n">reload</div><div class="cn">上膛</div><button data-k="reload">&#9654; 播放</button><div class="d">金属短咔哒，一个动作一声</div></div>
+<div class="r"><div class="n">splash</div><div class="cn">入水</div><button data-k="splash">&#9654; 播放</button><div class="d">宽频溅射 + 170→65 低频冲击 + 气泡</div></div>
+</div>
+<div class="stat" id="stat">就绪</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════
+   音效设计表 —— 三层结构：物理层 + 生物层 + 钩子层
+
+   上一版的毛病（用户原话："你这个音效设计的很菜啊"）不是参数不准，
+   是**全部都在模拟"物体撞物体"**，19 个音效一个都没用 formant。
+   碰撞声再准，听起来也是通用音效库第 3 页 —— 因为没有人。
+
+   这版每个音效按三层拆：
+   ① 物理层：这东西撞上去多重、什么材质。给"可信"。
+   ② 生物层：如果声源是活的，它的喉腔什么样（formant 共振峰）。
+      鱼人有嗓子，所以出场、挨打、死掉都要有喉音 —— 这是"角色"。
+   ③ 钩子层：一个纯粹为了好听、为了记得住才加的音。
+      游戏音效的记忆点从来不是噪声质感，是那一两个音高关系。
+
+   设计准则：
+   1. 打击类 attack ≤ 3ms、pk/rms ≥ 5。慢起音 = 没有力。
+   2. 失败/死亡/坠落音高**下降**；获得/成功**上升**。
+   3. 每个音效至少占两个频段：低频给重量，高频给清晰。
+   4. 木质用 modal（非谐泛音 1:2.7:5.4），金属用 metal（TR-808 六振荡器）。
+   5. 水声 = 宽频噪声 + 低频冲击 + 高频气泡，三件套缺一不可。
+   6. 时长服从事件：瞬时 0.1-0.2s，动作 0.2-0.4s，爆炸 1s，登场 1.6s。
+   7. 除水面与 Boss 外一律不加混响。游戏音效要贴脸。
+   8. **嗓子类声源必须过 formant**。formant 不做虚的：两个共振峰就能
+      让"电子音"变成"有喉咙的东西"。
+   ══════════════════════════════════════════════════════════════════════ */
+const PLINK_DEF = {
+
+  /* ── 投掷 ──
+     加一层极低频的身体感。原来只有破风，声音"轻"，像扔纸飞机。 */
+  /* ── 投掷 ──
+     鱼脱手飞出去：3.4k 扫到 900 的破风带，加一缕鱼线的细高频。
+     落水那两层已搬到 catch —— 鱼飞出去是"咻"，鱼出水进篮才是落水声。 */
+  throw: {
+    vary: 0.24,
+    layers: [
+      /* 竿身笔直抽出的那一下，attack 2ms，几乎没有尾巴 */
+      { wave: 'noise', bp: 3400, bpTo: 900, q: 1.3, a: 0.002, d: 0.075, shape: -4.5, gain: 0.95 },
+      /* 鱼线飞出去的细高频，只在中段存在 */
+      { wave: 'noise', hp: 5200, at: 0.03, a: 0.004, d: 0.05, shape: -3, gain: 0.16 }
+    ],
+    gain: 0.85,
+    pk: 0.85
+  },
+
+  /* ── 小飞鱼 ──
+     飞鱼在拍翅膀。加 vib 颤音，它不是一颗子弹，是一条挣扎的鱼。 */
+  fly: {
+    vary: 0.2,
+    layers: [
+      { wave: 'sine', freq: 2350, to: 1750, curve: 1.3, vib: [26, 0.9], a: 0.002, d: 0.13, shape: -3, gain: 0.7 },
+      { wave: 'noise', bp: 4200, q: 2.2, a: 0.002, d: 0.06, shape: -4, gain: 0.22 }
+    ],
+    gain: 0.62, limit: 1,
+    norm: 0.1
+  },
+
+  /* ── 命中 ──
+     物理层照旧（噪声+下行正弦），钩子层加一个方波"啾"。
+     卡通打法的声音里永远有一个音高在滑的东西，纯噪声记不住。 */
+  hit: {
+    vary: 0.35,
+    layers: [
+      /* 起音：0.8 毫秒到顶的全频爆点 */
+      { wave: 'noise', a: 0.0008, d: 0.010, shape: -8, gain: 1.0 },
+      /* 低频那一口气：只给体重，不让它主导 */
+      { wave: 'sine', freq: 128, to: 58, a: 0.0008, d: 0.055, shape: -5, gain: 0.38 },
+      /* 中频主体：起点从 430 抬到 560，重心上移，别压住高频 */
+      { wave: 'sine', freq: 560, to: 185, curve: 1.5, a: 0.001, d: 0.080, shape: -5.5, gain: 0.58 },
+      /* 高频碎片：高通从 2200 下到 1800，让更多能量落进 2k 以上 */
+      { wave: 'noise', hp: 1800, a: 0.0008, d: 0.075, shape: -3.2, gain: 1.0 },
+      /* 钩子：方波"啾" */
+      { wave: 'square', freq: 1500, to: 620, curve: 2.4, a: 0.001, d: 0.050, shape: -4, lp: 3000, gain: 0.18 }
+    ],
+    gain: 0.78, limit: 1,
+    pk: 0.96
+  },
+
+  /* ── 咸鱼拍脸 ──
+     咸鱼是湿的、是臭的。原来只有"啪"没有"叽"。
+     加一条往下滑的方波拖尾 = 鱼身黏在脸上滑下去那一下。 */
+  slap: {
+    vary: 0.4,
+    layers: [
+      { wave: 'noise', lp: 1400, a: 0.0015, d: 0.05, shape: -4, gain: 0.85 },
+      { wave: 'modal', freq: 260, modes: [1, 1.9, 3.4], a: 0.001, d: 0.13, shape: -3, gain: 0.65 },
+      { wave: 'noise', bp: 900, q: 0.8, a: 0.001, d: 0.09, shape: -3, gain: 0.4 },
+      { wave: 'sine', freq: 125, a: 0.002, d: 0.085, shape: -3, gain: 0.34 },
+      /* 钩子：黏滞下滑 */
+      { wave: 'square', freq: 190, to: 92, curve: 2.6, at: 0.008, a: 0.004, d: 0.05, shape: -2.4, lp: 700, gain: 0.14 }
+    ],
+    gain: 0.66, limit: 1,
+    pk: 0.95
+  },
+
+  /* ── 铁桶挡下 ──
+     桶是空心的、有凹痕的，不是一口干净的钟。
+     加 fm 让共振稍微跑偏，去掉一点"乐器感"。 */
+  clang: {
+    vary: 0.3,
+    layers: [
+      { wave: 'metal', freq: 620, fm: [180, 0.5, 0.05], a: 0.001, d: 0.24, shape: -3.5, gain: 0.75 },
+      { wave: 'noise', hp: 3800, a: 0.001, d: 0.018, shape: -5, gain: 0.5 },
+      { wave: 'sine', freq: 1480, to: 1320, fm: [90, 0.6, 0.03], a: 0.001, d: 0.16, shape: -4, gain: 0.22 }
+    ],
+    gain: 0.60, limit: 1,
+    pk: 0.95
+  },
+
+  /* ── 铁桶砸碎 ── */
+  shield: {
+    vary: 0.45,
+    layers: [
+      { wave: 'metal', freq: 880, to: 420, a: 0.001, d: 0.32, shape: -2.8, gain: 0.7 },
+      { wave: 'noise', bp: 2600, q: 0.9, a: 0.001, d: 0.22, shape: -2.5, gain: 0.6 },
+      { wave: 'noise', a: 0.001, d: 0.06, shape: -5, gain: 0.75 },
+      { wave: 'sine', freq: 180, to: 70, at: 0.01, a: 0.002, d: 0.2, shape: -3, gain: 0.4 }
+    ],
+    gain: 0.62, limit: 1,
+    pk: 0.92
+  },
+
+  /* ── 刺豚爆破 ──
+     刺豚本质是个气球。加一个"啪"的音高急坠 —— 气球破的那种",
+     而不是只有轰隆隆。原版太像好莱坞，少了那声"嗤"。 */
+  boom: {
+    vary: 0.3, echo: [0.13, 0.28, 0.18],
+    layers: [
+      { wave: 'noise', a: 0.0015, d: 0.09, shape: -4.5, gain: 1.0 },
+      { wave: 'sine', freq: 120, to: 38, curve: 1.8, a: 0.002, d: 0.42, shape: -2.6, gain: 0.68 },
+      { wave: 'noise', bp: 1100, q: 0.7, a: 0.001, d: 0.18, shape: -3.2, gain: 0.58 },
+      { wave: 'noise', hp: 2400, at: 0.04, a: 0.004, d: 0.30, shape: -2.2, gain: 0.28 },
+      { wave: 'brown', lp: 380, at: 0.02, a: 0.01, d: 0.55, shape: -2.4, gain: 0.5 },
+      /* 钩子：气球皮崩开 */
+      { wave: 'triangle', freq: 900, to: 180, curve: 3.2, a: 0.001, d: 0.055, shape: -4, gain: 0.3 }
+    ],
+    gain: 0.66, limit: 1,
+    pk: 0.95
+  },
+
+  /* ── 鲨鱼咬住 / 拖人下水 ──
+     要的是 MC 吃东西那味儿：一口闷，几下巴合，湿润、闷、不脆。
+     原来那版有 metal 420 和 crunch 900 —— 那是液压钳咬铁，不是咬肉。
+     咀嚼的节拍是"反复咬合"给的，所以这里拆成三下，间隔 55/45ms，
+     每下都是独立的瞬态，而不是四层叠成一坨。 */
+  bite: {
+    vary: 0.3,
+    layers: [
+      /* 第 1 下：咬住。下颌合上的闷响 */
+      { wave: 'sine', freq: 120, to: 65, curve: 2.0, a: 0.0008, d: 0.070, shape: -4.5, gain: 0.60 },
+      { wave: 'noise', bp: 480, q: 1.5, a: 0.0006, d: 0.045, shape: -5.5, gain: 0.90 },
+      /* 第 2 下：牙齿再刮一遍，这一下让"嚼"成立 */
+      { wave: 'noise', bp: 620, q: 1.6, at: 0.058, a: 0.0008, d: 0.045, shape: -5, gain: 0.70 },
+      { wave: 'sine', freq: 95, to: 62, curve: 2.0, at: 0.058, a: 0.001, d: 0.038, shape: -5.5, gain: 0.38 },
+      /* 第 3 下：收尾，但不是敷衍。shape 从 -6 放到 -4.5，
+         否则 35ms 内衰减到 0.1，听感上"三下"只剩"两下半"。 */
+      { wave: 'noise', bp: 720, q: 1.5, at: 0.112, a: 0.001, d: 0.048, shape: -4.2, gain: 0.80 },
+      /* 咽下去：低频拖一条尾巴，把整口"闷"住。
+         没有这层，三下咀嚼是脆的；有了它，是吞的。 */
+      { wave: 'sine', freq: 78, to: 44, curve: 2.4, at: 0.112, a: 0.0015, d: 0.110, shape: -2.8, gain: 0.22 }
+    ],
+    gain: 0.72, limit: 1,
+    pk: 0.92
+  },
+
+  /* ══ 以下三个是鲨鱼咬的候选方向，只为对比试听，游戏暂时都用 bite ══
+     选定之后把胜出的那套内容抄进 bite 即可，其余删掉。 */
+
+  /* A · 一口闷 —— 只有一记重的咬合，然后整口咽下去。
+     没有第二下、第三下。闷到底，像被液压钳夹住再吞进去。 */
+  biteA: {
+    vary: 0.3,
+    layers: [
+      { wave: 'sine', freq: 105, to: 44, curve: 2.4, a: 0.001, d: 0.130, shape: -3.2, gain: 0.85 },
+      { wave: 'noise', bp: 240, q: 0.9, a: 0.001, d: 0.055, shape: -4, gain: 0.55 },
+      { wave: 'sine', freq: 62, to: 34, curve: 2.8, at: 0.035, a: 0.010, d: 0.230, shape: -1.8, gain: 0.34 }
+    ],
+    gain: 0.72, limit: 1,
+    pk: 0.92
+  },
+
+  /* B · 嚼嚼嚼 —— 四下快的，38ms 一拍。
+     像 MC 啃饼干：碎、连、密，节奏本身就是笑点。 */
+  biteB: {
+    vary: 0.35,
+    layers: [
+      { wave: 'noise', bp: 1150, q: 2.0, a: 0.0005, d: 0.028, shape: -5, gain: 0.85 },
+      { wave: 'noise', bp: 1320, q: 2.2, at: 0.032, a: 0.0005, d: 0.026, shape: -5, gain: 0.80 },
+      { wave: 'noise', bp: 1080, q: 2.0, at: 0.064, a: 0.0005, d: 0.026, shape: -5, gain: 0.75 },
+      { wave: 'noise', bp: 1420, q: 2.2, at: 0.096, a: 0.0005, d: 0.028, shape: -5, gain: 0.70 },
+      { wave: 'noise', bp: 1200, q: 2.0, at: 0.128, a: 0.0006, d: 0.034, shape: -4.5, gain: 0.64 },
+      { wave: 'sine', freq: 150, to: 90, a: 0.0006, d: 0.042, shape: -5, gain: 0.26 }
+    ],
+    gain: 0.78, limit: 1,
+    pk: 0.92
+  },
+
+  /* C · 撕咬 —— 高频先裂开（牙切进肉），低频随后压上来，碎骨颗粒垫底。
+     三个里最凶的一个，拖人下水有"被拽住"的急迫感。 */
+  biteC: {
+    vary: 0.3,
+    layers: [
+      { wave: 'noise', hp: 2600, a: 0.0004, d: 0.048, shape: -4.2, gain: 0.85 },
+      { wave: 'noise', bp: 1700, bpTo: 650, q: 1.1, a: 0.0005, d: 0.075, shape: -3.8, gain: 0.78 },
+      { wave: 'sine', freq: 108, to: 52, curve: 2.2, a: 0.001, d: 0.090, shape: -3.6, gain: 0.40 },
+      { wave: 'noise', bp: 420, q: 1.4, at: 0.048, a: 0.002, d: 0.095, shape: -3.2, gain: 0.46 },
+      { wave: 'sine', freq: 66, to: 36, curve: 2.8, at: 0.062, a: 0.007, d: 0.155, shape: -2.2, gain: 0.30 }
+    ],
+    gain: 0.74, limit: 1,
+    pk: 0.92
+  },
+
+  /* ── 怪从水里冒出来 ──
+     原来只有"水泡 + 上扬音"，像 UI 提示音。
+     加"破水"的一声 + 一句短喉音 —— 确认冒出水面的是个活的。 */
+  spawn: {
+    vary: 0.35,
+    layers: [
+      /* 破水：只剩一小撮中频，一闪就收，不参与"尖" */
+      { wave: 'noise', bp: 700, bpTo: 400, q: 1.2, a: 0.001, d: 0.040, shape: -4.5, gain: 0.32 },
+      /* 水从身上淌下去：低沉的咕噜，这一层是主体 */
+      { wave: 'noise', bp: 320, q: 1.7, a: 0.004, d: 0.085, shape: -3.5, gain: 0.40 },
+      /* 喉音：下沉、闷、有厚度。
+         原来这里是一条 480→950Hz 的上扬正弦 —— 0.085 秒内音高翻倍，
+         把"威胁登场"弹成了 UI 提示音，就是那声最尖的"啾↑"。 */
+      { wave: 'saw', freq: 145, to: 92, curve: 1.7, a: 0.004, d: 0.115, shape: -3, formant: [380, 780], lp: 1100, gain: 0.34 }
+    ],
+    gain: 0.55,
+    norm: 0.1
+  },
+
+  /* ── 怪被打散 ──
+     鱼人死了会沉下去冒泡。加 formant 喉音下沉 + 一串气泡。 */
+  death: {
+    vary: 0.5,
+    layers: [
+      /* 瞬态：2 毫秒到顶。这一下决定"打死了"的手感 */
+      { wave: 'noise', a: 0.0008, d: 0.022, shape: -6, gain: 0.85 },
+      /* 碎裂：补 2kHz 以上的高频。没有它，死亡只是一声闷响 */
+      { wave: 'noise', hp: 2400, a: 0.0008, d: 0.032, shape: -6, gain: 0.45 },
+      { wave: 'sine', freq: 820, to: 155, curve: 1.9, a: 0.0012, d: 0.145, shape: -3.4, gain: 0.75 },
+      /* 低频体重：怪是倒下去的，不是消散的 */
+      { wave: 'sine', freq: 95, to: 58, a: 0.001, d: 0.100, shape: -3, gain: 0.34 },
+      /* 喉腔下沉 —— 这是"死了"而不是"关机了"的关键 */
+      { wave: 'saw', freq: 220, to: 88, curve: 1.8, a: 0.003, d: 0.130, shape: -2.8, formant: [420, 900], lp: 2200, gain: 0.24 },
+      /* 沉底的气泡，带通往下扫 */
+      { wave: 'noise', bp: 2400, bpTo: 900, q: 2.4, at: 0.05, a: 0.008, d: 0.100, shape: -2.6, gain: 0.16 }
+    ],
+    gain: 0.62, limit: 1,
+    pk: 0.94
+  },
+
+  /* ── 深水石像堡出动 ──
+     原来全是低频轰鸣，像恐怖片。石头不是金属：湿石头是"磨"，不是"敲"。
+     加一条带通慢扫的 brown noise 做石身摩擦。 */
+  boss: {
+    vary: 0.15, verb: [0.5, 0.28],
+    layers: [
+      { wave: 'metal', freq: 140, a: 0.0015, d: 0.5, shape: -2.6, gain: 0.7 },
+      { wave: 'noise', a: 0.002, d: 0.1, shape: -4.5, gain: 0.8 },
+      { wave: 'brown', lp: 240, at: 0.01, a: 0.02, d: 1.3, shape: -2.2, gain: 0.85 },
+      /* 大二度不协和，制造"不对劲" */
+      { wave: 'saw', freq: 62, a: 0.03, d: 1.1, shape: -2, lp: 420, gain: 0.3 },
+      { wave: 'saw', freq: 66, a: 0.03, d: 1.1, shape: -2, lp: 420, gain: 0.3 },
+      /* 石身摩擦：这才是"石头"而不是"低音炮" */
+      { wave: 'brown', bp: 160, bpTo: 90, q: 0.8, at: 0.05, a: 0.15, d: 0.9, shape: -1.8, gain: 0.4 }
+    ],
+    gain: 0.62, limit: 1,
+    norm: 0.095
+  },
+
+  /* ── 船板被啃 ── */
+  wood: {
+    vary: 0.5,
+    layers: [
+      { wave: 'modal', freq: 235, modes: [1, 2.7, 5.4], a: 0.0015, d: 0.12, shape: -3.2, gain: 0.8 },
+      { wave: 'noise', lp: 1800, a: 0.001, d: 0.035, shape: -4.5, gain: 0.5 },
+      { wave: 'sine', freq: 95, a: 0.002, d: 0.1, shape: -3, gain: 0.35 }
+    ],
+    gain: 0.55, limit: 1,
+    pk: 0.95
+  },
+
+  /* ── 被熏跑 ──
+     加三段错落的碎步水花。节奏对了才"跑"得起来，光有上扬噪声只是"嗖"。 */
+  flee: {
+    vary: 0.4,
+    layers: [
+      { wave: 'noise', bp: 700, bpTo: 2400, q: 1.0, a: 0.008, d: 0.2, shape: -2.6, gain: 0.6 },
+      { wave: 'sine', freq: 320, to: 900, curve: 2.4, a: 0.006, d: 0.18, shape: -3, gain: 0.3 },
+      { wave: 'noise', bp: 1800, q: 1.4, at: 0.0, a: 0.002, d: 0.03, shape: -4, gain: 0.22 },
+      { wave: 'noise', bp: 1800, q: 1.4, at: 0.075, a: 0.002, d: 0.03, shape: -4, gain: 0.2 },
+      { wave: 'noise', bp: 1800, q: 1.4, at: 0.145, a: 0.002, d: 0.03, shape: -4, gain: 0.17 }
+    ],
+    gain: 0.58,
+    norm: 0.1,
+  },
+
+  /* ── 钓到鱼 ──
+     用户原话："钓鱼音效（一定要小和平淡，或者不需要）"。
+     全场唯一刻意不像游戏音效的音效。别动它 —— 这是设计要求，不是缺陷。
+     一滴水，0.06 秒，不加任何钩子层。 */
+  /* ── 钓上鱼 ──
+     鱼出水、落进船尾的竹篓：低频的"咚"加水面崩开的"哗"。
+     这两层原来挂在投掷上（155ms 处），可鱼刚脱手时还没到水面，
+     声音和画面对不上。挪到这里才对：投掷是"咻"，钓上是"扑通"。
+     每秒一条，所以响度压到 0.36 —— 它是背景节拍，不是事件。 */
+  catch: {
+    vary: 0.5,
+    layers: [
+      /* 落水：低频冲击给"扑通"的重量 */
+      { wave: 'sine', freq: 190, to: 82, curve: 2.2, a: 0.0015, d: 0.150, shape: -3, gain: 0.40 },
+      /* 落水：水面崩开的宽频溅射 */
+      { wave: 'noise', bp: 1600, q: 0.6, a: 0.002, d: 0.110, shape: -2.8, gain: 0.30 }
+    ],
+    gain: 0.55,
+    pk: 0.36
+  },
+
+  /* ── 上限提升 ── */
+  up: {
+    vary: 0.15, verb: [0.3, 0.15],
+    layers: [
+      { wave: 'triangle', freq: 523, arp: [0, 4, 7, 12], arpRate: 0.075, a: 0.002, d: 0.62, shape: -2.4, gain: 0.6 },
+      { wave: 'sine', freq: 1046, arp: [0, 4, 7, 12], arpRate: 0.075, a: 0.004, d: 0.5, shape: -2.6, gain: 0.25 }
+    ],
+    gain: 0.58, limit: 1,
+    norm: 0.09
+  },
+
+  /* ── 蓄力 ──
+     加 vib，让上滑带一点抖动 —— 手在抖，不是机器在爬升。 */
+  charge: {
+    vary: 0.1,
+    layers: [
+      { wave: 'noise', bp: 400, bpTo: 3200, q: 3, a: 0.09, h: 0.3, d: 0.25, shape: -1.6, gain: 0.4 },
+      { wave: 'saw', freq: 180, to: 720, curve: 1.6, vib: [9, 0.5], a: 0.08, h: 0.3, d: 0.25, shape: -1.6, lp: 2600, gain: 0.22 }
+    ],
+    gain: 0.5,
+    norm: 0.062,
+  },
+
+  /* ── 篓鱼上膛 ──
+     做成双击"咔—嗒"，一个动作两个机械件。单点太像 UI 点击。 */
+  reload: {
+    vary: 0.5,
+    layers: [
+      { wave: 'metal', freq: 1250, a: 0.001, d: 0.07, shape: -4, gain: 0.6 },
+      { wave: 'noise', hp: 4200, a: 0.001, d: 0.014, shape: -5, gain: 0.45 },
+      { wave: 'metal', freq: 820, at: 0.055, a: 0.001, d: 0.05, shape: -4.5, gain: 0.34 },
+      { wave: 'noise', hp: 3400, at: 0.055, a: 0.001, d: 0.01, shape: -5, gain: 0.3 }
+    ],
+    gain: 0.5, limit: 1,
+    pk: 0.93
+  },
+
+  /* ── 入水 ── */
+  splash: {
+    vary: 0.4,
+    layers: [
+      { wave: 'noise', bp: 1400, q: 0.5, bpTo: 500, a: 0.002, d: 0.3, shape: -2.4, gain: 0.7 },
+      { wave: 'sine', freq: 170, to: 65, curve: 2, a: 0.002, d: 0.22, shape: -2.8, gain: 0.5 },
+      { wave: 'noise', hp: 3000, at: 0.05, a: 0.01, d: 0.22, shape: -2.2, gain: 0.18 }
+    ],
+    gain: 0.58,
+    norm: 0.1,
+  }
+};
+
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════════════
+   plinkfx 合成器内核（移植版）
+   原项目 https://github.com/maximilianfeix/plinkfx —— 算法与音效参数 CC0-1.0
+
+   去掉了 TS 类型、CLI、WAV 导出和 agent skill，只留 render()：
+   给一段参数，逐样本算出 Float32Array，交给 AudioBuffer 播放。
+
+   为什么值得引进：它自带 PolyBLEP 抗混叠、零延迟反馈 SVF、
+   模态合成（木棒/金属板的非谐泛音）、TR-808 六振荡器金属组、
+   Karplus-Strong 拨弦、Freeverb 混响、前后瞻峰值限幅、DC blocker。
+   这些是"一个振荡器 + 一条包络"拿不到的质感，而体积只有 7KB。
+   ══════════════════════════════════════════════════════════════════════ */
+
+const TAU = Math.PI * 2;
+/* TR-808 镲片的六个非谐方波比 */
+const METAL = [1, 1.483, 1.8, 2.546, 2.63, 3.897];
+
+/* mulberry32：小而快的确定性 PRNG，同一 seed 永远给同一结果 */
+function plinkRng(seed) {
+  return function () {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* PolyBLEP 残差：把硬边沿的混叠压下去 */
+function plinkBlep(t, dt) {
+  if (t < dt) { t /= dt; return t + t - t * t - 1; }
+  if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; }
+  return 0;
+}
+
+/* Simper 零延迟反馈状态变量滤波器；mode 0=低通 1=带通 2=高通 */
+function plinkSvf(sr, q, mode) {
+  let s1 = 0, s2 = 0;
+  const k = 1 / q;
+  return function (x, fc) {
+    const g = Math.tan((Math.PI * Math.min(Math.max(fc, 10), sr * 0.45)) / sr);
+    const a1 = 1 / (1 + g * (g + k)), a2 = g * a1;
+    const v3 = x - s2;
+    const v1 = a1 * s1 + a2 * v3;
+    const v2 = s2 + a2 * s1 + g * a2 * v3;
+    s1 = 2 * v1 - s1;
+    s2 = 2 * v2 - s2;
+    return mode ? (mode < 2 ? k * v1 : x - k * v1 - v2) : v2;
+  };
+}
+
+/* 单层渲染：把一层振荡器/噪声叠进 out */
+function plinkLayer(L, out, sr, pitch, stretch, noise, fv, gv) {
+  const wave = L.wave || 'sine';
+  const f0 = (L.freq || 440) * pitch;
+  const a = Math.max(L.a != null ? L.a : 0.002, 0.001);
+  const h = L.h || 0;
+  const d = (L.d != null ? L.d : 0.2) * stretch;
+  const len = a + h + d;
+  const sweep = L.sweep || len;
+  const curve = L.curve || 1;
+  const shape = L.shape || 2;
+  const duty = L.duty != null ? L.duty : 0.5;
+  const arpRate = L.arpRate || 0.06;
+  const gain = (L.gain != null ? L.gain : 1) * gv;
+  const drive = L.drive || 0;
+  const fm = L.fm;
+  const start = Math.round((L.at || 0) * sr);
+  const n = Math.min(Math.round(len * sr), out.length - start);
+  const q = L.q || 0.707;
+  const filters = [];
+  ['lp', 'bp', 'hp'].forEach(function (k, m) {
+    if (L[k]) filters.push([plinkSvf(sr, q, m), L[k] * fv, (L[k + 'To'] || L[k]) * fv]);
+  });
+  let phase = 0, mod = 0, held = 0, b0 = 0, b1 = 0, b2 = 0, br = 0;
+  const ph = [];
+  for (let i = 0; i < 9; i++) ph.push(noise());
+  const MR = (L.modes || [1, 2.756, 5.404, 8.933]).slice(0, 8);
+  /* pluck 用 Karplus-Strong 延迟线，其余复用 ph 存相位 */
+  const ks = wave === 'pluck' ? new Float32Array(n + 1) : ph;
+  const fmt = [];
+  /* fq：共振峰带宽。原来写死 Q=8（带宽 52Hz），基频从 220 滑到 88 时
+     谐波根本踩不中 420/900，formant 等于没接。Q=3.5 带宽 ~120Hz 才抓得住。 */
+  const fq = L.fq || 3.5;
+  (L.formant || []).forEach(function (F) { fmt.push([plinkSvf(sr, fq, 1), F * fv]); });
+
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    let f = f0;
+    if (L.to) {
+      let p = Math.min(t / sweep, 1);
+      if (curve !== 1) p = 1 - Math.pow(1 - p, curve);
+      f *= Math.pow(L.to / (L.freq || 440), p);
+    }
+    if (L.arp) {
+      const kk = Math.floor(t / arpRate);
+      const idx = L.loop ? kk % L.arp.length : Math.min(kk, L.arp.length - 1);
+      f *= Math.pow(2, L.arp[idx] / 12);
+    }
+    if (L.vib) f *= Math.pow(2, (L.vib[1] * Math.sin(TAU * L.vib[0] * t)) / 12);
+    const dt = f / sr;
+    let p = phase;
+    if (fm) {
+      p += (fm[1] * Math.exp(-t / (fm[2] || 9)) * Math.sin(TAU * mod)) / TAU;
+      mod = (mod + dt * fm[0]) % 1;
+      p -= Math.floor(p);
+    }
+    const w = noise() * 2 - 1;
+    let s;
+    switch (wave) {
+      case 'triangle':
+        s = 1 - 4 * Math.abs(((p + 0.25) % 1) - 0.5);
+        break;
+      case 'saw':
+        s = 2 * p - 1 - plinkBlep(p, dt);
+        break;
+      case 'square':
+        s = (p < duty ? 1 : -1) + plinkBlep(p, dt) - plinkBlep((p + 1 - duty) % 1, dt);
+        break;
+      case 'pluck': {
+        const kk = i - sr / f, j = kk | 0, fr = kk - j;
+        s = j < 1 ? w : (L.blend != null ? L.blend : 0.5) *
+          ((1 - fr) * (ks[j] + ks[j - 1]) + fr * (ks[j + 1] + ks[j])) *
+          (L.damp != null ? L.damp : 0.998);
+        ks[i] = s;
+        break;
+      }
+      case 'noise':
+        s = w;
+        break;
+      case 'pink':
+        b0 = 0.99765 * b0 + w * 0.099046;
+        b1 = 0.963 * b1 + w * 0.2965164;
+        b2 = 0.57 * b2 + w * 1.0526913;
+        s = (b0 + b1 + b2 + w * 0.1848) * 0.25;
+        break;
+      case 'brown':
+        br = (br + 0.02 * w) / 1.02;
+        s = br * 3.5;
+        break;
+      case 'crunch':
+        if (phase + dt >= 1 || !i) held = w;
+        s = held;
+        break;
+      case 'modal':
+        s = 0;
+        for (let j = 0; j < MR.length; j++) {
+          ph[j] = (ph[j] + dt * MR[j]) % 1;
+          s += Math.sin(TAU * ph[j]) * Math.exp((-t * MR[j] * 4) / d) / (j + 1);
+        }
+        break;
+      case 'metal':
+        s = 0;
+        for (let j = 0; j < 6; j++) {
+          ph[j] = (ph[j] + dt * METAL[j]) % 1;
+          s += (ph[j] < 0.5 ? 1 : -1) + plinkBlep(ph[j], dt * METAL[j]) - plinkBlep((ph[j] + 0.5) % 1, dt * METAL[j]);
+        }
+        s /= 6;
+        break;
+      default:
+        s = Math.sin(TAU * p);
+    }
+    phase = (phase + dt) % 1;
+    const u = i / n;
+    /* 键位跟踪：滤波器跟着音高走，激光下落时自然变暗 */
+    const kt = L.kt ? Math.pow(f / f0, L.kt) : 1;
+    for (let fi = 0; fi < filters.length; fi++) {
+      const F = filters[fi];
+      s = F[0](s, F[1] * Math.pow(F[2] / F[1], u) * kt);
+    }
+    if (fmt.length) {
+      /* 共振峰必须**串联**：并联相加会在两个峰之间产生相位抵消，
+         实测 1150Hz 只剩 0.11 倍 —— 等于第二个峰被自己吃掉了。
+         串联是 Klatt 合成器的做法：声源依次通过 F1、F2、F3。 */
+      for (let fi = 0; fi < fmt.length; fi++) s = fmt[fi][0](s, fmt[fi][1] * kt) * 2.4;
+    }
+    /* shape>0 是 (1-u)^shape 多项式衰减；shape<0 是指数衰减（起音快、尾巴长） */
+    let e0;
+    if (t < a) e0 = t / a;
+    else if (t < a + h) e0 = 1;
+    else if (shape < 0) e0 = (Math.exp((shape * (t - a - h)) / d) - Math.exp(shape)) / (1 - Math.exp(shape));
+    else e0 = Math.pow(1 - (t - a - h) / d, shape);
+    s *= e0;
+    if (drive) s = Math.tanh(s * (1 + drive)) / Math.tanh(1 + drive);
+    out[start + i] += s * gain;
+  }
+}
+
+/* 渲染一个音效到单声道样本。纯函数、确定性：同参数同 seed 得同结果。 */
+function plinkRender(sound, opts) {
+  opts = opts || {};
+  const sr = opts.sampleRate || 44100;
+  const seed = opts.seed || 0;
+  const r = plinkRng(seed * 7919 + 17);
+  const pitch = seed ? Math.pow(2, ((r() * 2 - 1) * (sound.vary != null ? sound.vary : 0.4)) / 12) : 1;
+  const vf = sound.varyF != null ? sound.varyF : 0;
+  function stretchOf(L) { return seed && L.d ? 1 + (r() * 2 - 1) * 0.07 : 1; }
+  const layers = sound.layers.map(function (L) {
+    return [L, stretchOf(L),
+      seed ? pitch * Math.pow(2, ((r() * 2 - 1) * vf) / 12) : 1,
+      seed ? Math.pow(10, ((r() * 2 - 1) * (sound.varyG != null ? sound.varyG : 0)) / 20) : 1];
+  });
+  let end = 0;
+  for (let i = 0; i < layers.length; i++) {
+    const L = layers[i][0], s = layers[i][1];
+    end = Math.max(end, (L.at || 0) + Math.max(L.a != null ? L.a : 0.002, 0.001) + (L.h || 0) + (L.d != null ? L.d : 0.2) * s);
+  }
+  const echo = sound.echo, verb = sound.verb;
+  const tail = (echo ? Math.min(echo[0] * Math.ceil(Math.log(0.001) / Math.log(echo[1] || 0.01)), 1.5) : 0) +
+               (verb ? 0.2 + verb[0] * 1.8 : 0);
+  let x = new Float32Array(Math.ceil((end + tail) * sr) + 1);
+
+  for (let i = 0; i < layers.length; i++) {
+    const L = layers[i];
+    plinkLayer(L[0], x, sr, pitch, L[1], plinkRng(seed * 1009 + i * 31 + 7), L[2], L[3]);
+  }
+
+  /* 降采样 / 位深削减：8-bit 的"塑料味"就来自这里 */
+  if (sound.rate || sound.bits) {
+    const hold = sound.rate ? sr / sound.rate : 1;
+    const q = sound.bits ? Math.pow(2, sound.bits - 1) : 0;
+    let c = 0, v = 0;
+    for (let i = 0; i < x.length; i++) {
+      if (++c >= hold || !i) { c -= hold > 1 ? hold : c; v = x[i]; }
+      x[i] = q ? Math.round(v * q) / q : v;
+    }
+  }
+
+  /* 回声：带低通的一抽头反馈延迟 */
+  if (echo) {
+    const D = Math.round(echo[0] * sr);
+    const w = new Float32Array(x.length);
+    let lp = 0;
+    for (let i = D; i < x.length; i++) {
+      lp += 0.5 * (x[i - D] + echo[1] * w[i - D] - lp);
+      w[i] = lp;
+    }
+    for (let i = 0; i < x.length; i++) x[i] += w[i] * echo[2];
+  }
+
+  /* Freeverb 式混响：四路阻尼梳状并联，两路全通串联 */
+  if (verb) {
+    const k = sr / 44100;
+    const fb = 0.7 + verb[0] * 0.28;
+    const wet = new Float32Array(x.length);
+    const combs = [1116, 1188, 1277, 1356];
+    for (let ci = 0; ci < combs.length; ci++) {
+      const L = Math.round(combs[ci] * k);
+      const buf = new Float32Array(L);
+      let j = 0, damp = 0;
+      for (let i = 0; i < x.length; i++) {
+        const y = buf[j];
+        damp += 0.6 * (y - damp);
+        buf[j] = x[i] + damp * fb;
+        wet[i] += y / 4;
+        j = (j + 1) % L;
+      }
+    }
+    const aps = [556, 441];
+    for (let ai = 0; ai < aps.length; ai++) {
+      const L = Math.round(aps[ai] * k);
+      const buf = new Float32Array(L);
+      let j = 0;
+      for (let i = 0; i < x.length; i++) {
+        const y = buf[j], v = wet[i];
+        buf[j] = v + y * 0.5;
+        wet[i] = y - v;
+        j = (j + 1) % L;
+      }
+    }
+    for (let i = 0; i < x.length; i++) x[i] += wet[i] * verb[1];
+  }
+
+  /* DC blocker（20Hz）→ 输出增益 → 裁掉静音尾巴 → 两端淡入淡出 */
+  const R = 1 - (TAU * 20) / sr;
+  const g = sound.gain != null ? sound.gain : 1;
+  let px = 0, py = 0, last = 0;
+  for (let i = 0; i < x.length; i++) {
+    py = x[i] - px + R * py;
+    px = x[i];
+    x[i] = py * g;
+    if (Math.abs(x[i]) > 3e-4) last = i;
+  }
+
+  /* 前后瞻峰值限幅：1.5ms 起、50ms 放，天花板 -1.5dBFS。
+     短促尖锐的音效靠它顶到足够响度而不削波。 */
+  if (sound.limit) {
+    const gl = new Float32Array(x.length);
+    const A = sr * 0.0015, Rl = sr * 0.05;
+    for (let i = x.length; i--;) {
+      gl[i] = Math.min(0.84 / Math.max(Math.abs(x[i]), 1e-9), 1, i + 1 < x.length ? gl[i + 1] + 1 / A : 1);
+    }
+    for (let i = 0; i < x.length; i++) { x[i] *= (gl[i] = Math.min(gl[i], i ? gl[i - 1] + 1 / Rl : 1)); }
+  }
+
+  /* 无缝循环：把循环点之后 0.25 秒交叉淡入开头 */
+  if (sound.loop) {
+    const X = Math.round(sr / 4);
+    const L = Math.round(end * sr) - 2 * X;
+    for (let i = 0; i < X; i++) {
+      x[i] = x[i] * Math.pow(i / X, 0.75) + x[i + L] * Math.pow(1 - i / X, 0.75);
+    }
+    return x.slice(0, L);
+  }
+
+  x = x.slice(0, last + 1);
+
+  /* 响度归一：按 RMS 缩放到 sound.norm。
+     没这一步，19 个音效实测差了 10 dB（reload 比 death 小 10dB），
+     玩家听到的不是"设计好的层次"，是"有的响有的没声"。
+     上限 4 倍，防止极安静的 charge 被拉到削顶。 */
+  /* 归一化分两条路，因为"响"不是一个概念：
+       pk  —— 峰值目标。打击、碎裂、爆开这类瞬态事件走这条。
+              人耳对冲击的感知由峰值和上升沿决定，不由平均能量决定。
+       norm —— RMS 目标。持续、环境、循环类走这条，保证不抢戏。
+     只写 pk 不写 norm 时按峰值归一，反之亦然；两个都没写就原样输出。
+     ——上一版全用 norm，导致 0.10 秒的 hit(峰0.773) 比 0.85 秒的
+       boom(峰0.814) 还轻，所有挨打的声音一起变软。这就是病根。 */
+  if (sound.pk) {
+    let p0 = 0;
+    for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > p0) p0 = a; }
+    if (p0 > 1e-6) {
+      const k = Math.min(sound.pk / p0, 6);
+      for (let i = 0; i < x.length; i++) x[i] *= k;
+    }
+  } else if (sound.norm) {
+    let ss = 0;
+    for (let i = 0; i < x.length; i++) ss += x[i] * x[i];
+    const r0 = Math.sqrt(ss / x.length);
+    if (r0 > 1e-6) {
+      const k = Math.min(sound.norm / r0, 4);
+      for (let i = 0; i < x.length; i++) x[i] *= k;
+    }
+  }
+
+  /* norm 排在限制器之后，所以归一化拉起来的峰值没人收。
+     reload 的双击金属层实测顶到 1.025 —— 交上去就是削波。
+     这里补一道 0.88 起的 tanh 软削，天花板 0.99：
+     0.88 以下的波形一个采样都不动，只有被 norm 顶出去的尖峰被圆滑压回来。 */
+  for (let i = 0; i < x.length; i++) {
+    const a = Math.abs(x[i]);
+    if (a > 0.88) {
+      const s = x[i] < 0 ? -1 : 1;
+      x[i] = s * (0.88 + 0.11 * Math.tanh((a - 0.88) / 0.11));
+    }
+  }
+
+  const fade = Math.min(Math.round(sr * 0.005), x.length);
+  for (let i = 0; i < fade; i++) x[x.length - 1 - i] *= i / fade;
+  return x;
+}
+
+</script>
+<script>
+const SR = 44100;
+let ctx = null, cur = null, bgmSrc = null, seedOff = 0;
+const bufs = {};
+const stat = document.getElementById('stat');
+function AC() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+function bake(name, seed) {
+  const key = name + '#' + seed;
+  if (!bufs[key]) {
+    const d = plinkRender(PLINK_DEF[name], { sampleRate: SR, seed: seed });
+    const b = AC().createBuffer(1, d.length, SR);
+    b.getChannelData(0).set(d);
+    bufs[key] = b;
+  }
+  return bufs[key];
+}
+function play(name) {
+  stop();
+  const seed = seedOff % 4;
+  const t0 = performance.now();
+  const b = bake(name, seed);
+  const bakeMs = performance.now() - t0;
+  const src = AC().createBufferSource();
+  src.buffer = b; src.connect(AC().destination); src.start();
+  cur = src;
+  let pk = 0; const ch = b.getChannelData(0);
+  for (let i = 0; i < ch.length; i++) { const v = Math.abs(ch[i]); if (v > pk) pk = v; }
+  stat.textContent = name + '   seed=' + seed
+    + '\n时长 ' + b.duration.toFixed(2) + 's    峰值 ' + pk.toFixed(2)
+    + '\n渲染 ' + bakeMs.toFixed(0) + 'ms';
+}
+function stop() {
+  if (cur) { try { cur.stop(); } catch (e) {} cur = null; }
+  if (bgmSrc) { try { bgmSrc.stop(); } catch (e) {} bgmSrc = null; }
+  const bs = document.querySelectorAll('button');
+  for (let i = 0; i < bs.length; i++) bs[i].classList.remove('playing');
+}
+document.getElementById('list').addEventListener('click', function (e) {
+  const k = e.target.dataset.k;
+  if (!k) return;
+  e.target.classList.add('playing');
+  play(k);
+});
+document.querySelector('[data-bgm]').addEventListener('click', function (e) {
+  stop();
+  AC();
+  const N = { A1:55.00, D2:73.42, E2:82.41, G2:98.00, A2:110.00, C3:130.81, D3:146.83,
+    E3:164.81, G3:196.00, C4:261.63, D4:293.66, E4:329.63, G4:392.00, A4:440.00,
+    C5:523.25, D5:587.33, E5:659.25, G5:783.99, A5:880.00 };
+  const BPM = 100, BEAT = 60 / BPM, BAR = BEAT * 4, BARS = 8, LEN = BAR * BARS;
+  const BASS = [['C3','G2'],['A2','E2'],['F2','C3'],['G2','D3'],
+                ['C3','G2'],['A2','E2'],['D3','A2'],['G2','D3']];
+  const MEL = [
+    ['E5','G5','A5','G5','E5','D5','C5','D5'], ['C5','E5','A5','E5','C5','A4','G4','A4'],
+    ['A4','C5','E5','C5','A4','G4','E4','G4'], ['G4','A4','C5','D5','E5','D5','C5','A4'],
+    ['E4','G4','A4','G4','E4','D4','C4','D4'], ['C4','E4','A4','E4','C4','A4','G4','A4'],
+    ['D5','E5','G5','E5','D5','C5','A4','C5'], ['G4','A4','C5','D5','E5','G5','A5','G5']];
+  const layers = [];
+  for (let bar = 0; bar < BARS; bar++) {
+    const t0 = bar * BAR;
+    for (let b = 0; b < 2; b++)
+      layers.push({ wave:'triangle', freq:N[BASS[bar][b]], at:t0+b*BEAT*2,
+        a:0.012, d:BEAT*1.7, shape:1.8, lp:620, gain:0.30 });
+    for (let k = 0; k < 8; k++)
+      layers.push({ wave:'triangle', freq:N[MEL[bar][k]], at:t0+k*BEAT*0.5,
+        a:0.008, d:BEAT*0.62, shape:1.9, lp:1900, gain:0.105 });
+    if (bar % 2 === 0)
+      layers.push({ wave:'pink', at:t0, a:1.1, d:2.6, shape:1.5, lp:780, gain:0.075 });
+  }
+  const t0 = performance.now();
+  const x = plinkRender({ layers: layers, gain: 1.35 }, { sampleRate: SR, seed: 0 });
+  const want = Math.round(LEN * SR), y = new Float32Array(want);
+  y.set(x.subarray(0, Math.min(x.length, want)));
+  const fade = Math.round(0.35 * SR);
+  for (let i = 0; i < fade && i < want; i++) { const g = i / fade; y[want - 1 - i] *= g * g; }
+  const b = AC().createBuffer(1, want, SR);
+  b.getChannelData(0).set(y);
+  const src = AC().createBufferSource();
+  src.buffer = b; src.loop = true; src.connect(AC().destination); src.start();
+  bgmSrc = src; e.target.classList.add('playing');
+  stat.textContent = 'BGM  ' + LEN.toFixed(1) + 's 循环    渲染 '
+    + (performance.now() - t0).toFixed(0) + 'ms';
+});
+document.getElementById('stop').onclick = stop;
+document.getElementById('vary').onclick = function () {
+  seedOff++; stat.textContent = '下一个播放用变体 seed=' + (seedOff % 4);
+};
+document.getElementById('all').onclick = function () {
+  stop();
+  const keys = ["throw", "fly", "hit", "slap", "clang", "shield", "boom", "bite", "biteA", "biteB", "biteC", "spawn", "death", "boss", "wood", "flee", "catch", "up", "charge", "reload", "splash"];
+  let i = 0;
+  (function next() {
+    if (i >= keys.length) { stat.textContent = '连播结束'; return; }
+    const k = keys[i++];
+    const b = bake(k, seedOff % 4);
+    const src = AC().createBufferSource();
+    src.buffer = b; src.connect(AC().destination); src.start(); cur = src;
+    stat.textContent = '连播: ' + k + '   (' + b.duration.toFixed(2) + 's)   ['
+      + i + '/' + keys.length + ']';
+    setTimeout(next, (b.duration + 0.12) * 1000);
+  })();
+};
+</script>

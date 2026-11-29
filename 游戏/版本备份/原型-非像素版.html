@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>我的鱼会打人 v0.8 - 进阶难度版</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  body {
+    background: #10141f;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    font-family: "Microsoft YaHei", sans-serif;
+    color: #fff;
+    overflow: hidden;
+  }
+  canvas {
+    border: 4px solid #3b466b;
+    border-radius: 8px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.65);
+    cursor: crosshair;
+    display: block;
+  }
+  .tips {
+    margin-top: 12px;
+    font-size: 13px;
+    color: #a9b7d0;
+    background: #1e2436;
+    padding: 8px 18px;
+    border-radius: 20px;
+  }
+  .tips span { color: #ffd166; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<canvas id="game" width="960" height="540"></canvas>
+<div class="tips">
+  <span>左键蓄力</span> 抛物线投掷 | <span>右键按住</span> 加速甩竿 | <span>咸鱼</span> 熏跑敌怪 | <span>鲨鱼</span> 吓跑坐骑&amp;拖人 | <span>刺豚</span> 纯爆破拆家 | <span>小飞鱼</span> 正中双倍伤害 | <span>R</span> 重开
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const AudioSys = {
+  ctx: null,
+  init() {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  play(type) {
+    try {
+      this.init();
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      const map = {
+        throw: ['triangle', 320, 620, 0.12, 0.14],
+        fly:   ['sine',     460, 700, 0.12, 0.12],
+        slap:  ['sawtooth', 190, 65,  0.15, 0.22],
+        clang: ['square',   740, 380, 0.16, 0.15],
+        boom:  ['sawtooth', 135, 32,  0.33, 0.28],
+        bite:  ['square',   160, 95,  0.20, 0.22],
+        panic: ['sine',     580, 920, 0.18, 0.16],
+        catch: ['sine',     440, 660, 0.15, 0.12]
+      };
+      const [wave, f1, f2, dur, vol] = map[type] || map.catch;
+      osc.type = wave;
+      osc.frequency.setValueAtTime(f1, now);
+      osc.frequency.exponentialRampToValueAtTime(f2, now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+      osc.start(now); osc.stop(now + dur);
+    } catch (e) {}
+  }
+};
+
+const WATER_Y = 235;
+const GRAVITY = 0.32;
+const BOAT = { x: 85, y: WATER_Y - 22, w: 132, h: 42, hp: 100, maxHp: 100 };
+const FISHER = { x: 140, y: WATER_Y - 62, w: 34, h: 42, tilt: 0 };
+
+const FISH_TYPES = [
+  { id: 'salted', name: '咸鱼',   color: '#dcdde1', border: '#7f8fa6', w: 36, h: 14, weight: 30 },
+  { id: 'shark',  name: '鲨鱼',   color: '#485460', border: '#1e272e', w: 48, h: 20, weight: 25 },
+  { id: 'puffer', name: '刺豚',   color: '#fbc531', border: '#e1b12c', w: 28, h: 26, weight: 25 },
+  { id: 'flyfish',name: '小飞鱼', color: '#70a1ff', border: '#1e90ff', w: 38, h: 14, weight: 20 }
+];
+
+let state = {};
+
+function initGame() {
+  BOAT.hp = 100;
+  state = {
+    over: false,
+    score: 0,
+    frame: 0,
+    hitStop: 0,
+    shake: 0,
+    fishTimer: 0,
+    fishCooldown: 64,
+    orbitFishes: [],
+    projectiles: [],
+    sharksAttack: [],
+    enemies: [],
+    particles: [],
+    floatTexts: [],
+    spawnTimer: 0,
+    lastEnemyTier: 0,
+    lastBossTier: 0,
+    mouseX: 520,
+    mouseY: 190,
+    leftDown: false,
+    chargeTime: 0,
+    rightDown: false
+  };
+  addOrbitFish(FISH_TYPES[0], false);
+  addOrbitFish(FISH_TYPES[1], false);
+  addOrbitFish(FISH_TYPES[2], false);
+  addOrbitFish(FISH_TYPES[3], false);
+}
+
+// 每杀40个怪，场上怪上限逐步增加，最高10个（初始4个，40杀->6，80杀->8，120杀->10）
+function getEnemyCap() {
+  const step = Math.floor(state.score / 40);
+  return Math.min(10, 4 + step * 2);
+}
+
+// 每杀100个怪，每波Boss上限增加1个（初始1个，100杀->2，200杀->3...）
+function getBossCap() {
+  return 1 + Math.floor(state.score / 100);
+}
+
+function getActiveBossCount() {
+  return state.enemies.filter(e => e.isBoss && !e.fleeAway).length;
+}
+
+function randomFishType() {
+  const r = Math.random() * 100;
+  let sum = 0;
+  for (const f of FISH_TYPES) {
+    sum += f.weight;
+    if (r <= sum) return f;
+  }
+  return FISH_TYPES[0];
+}
+
+function addOrbitFish(type, playSound = true) {
+  if (state.orbitFishes.length >= 6) state.orbitFishes.shift();
+  state.orbitFishes.push({
+    ...type,
+    angle: (Math.PI * 2 / 6) * state.orbitFishes.length
+  });
+  FISHER.tilt = -0.38;
+  if (playSound) AudioSys.play('catch');
+}
+
+function spawnFloatText(x, y, text, color = '#fff', life = 72) {
+  const safeX = Math.max(155, Math.min(canvas.width - 155, x));
+  const safeY = Math.max(92, y);
+  state.floatTexts.push({ x: safeX, y: safeY, text, color, life, vy: -0.92 });
+}
+
+function spawnParticles(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 1.8 + Math.random() * 4.5;
+    state.particles.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 1.2,
+      size: 4 + Math.random() * 5,
+      color,
+      life: 24 + Math.random() * 16
+    });
+  }
+}
+
+function triggerJuice(hitStopFrames = 3, shakePower = 5) {
+  state.hitStop = Math.max(state.hitStop, hitStopFrames);
+  state.shake = Math.max(state.shake, shakePower);
+}
+
+function getLaunchVelocity(fishId = '') {
+  const startX = FISHER.x + 16;
+  const startY = FISHER.y + 8;
+  const dx = state.mouseX - startX;
+  const dy = state.mouseY - startY;
+  const dist = Math.hypot(dx, dy) || 1;
+  const chargeBonus = Math.min(1, state.chargeTime / 35) * 5.2;
+  const speed = (fishId === 'flyfish' ? 12.2 : 11.5) + chargeBonus;
+  return {
+    startX, startY,
+    vx: (dx / dist) * speed,
+    vy: (dy / dist) * speed - 2.4
+  };
+}
+
+function stepProjectilePhysics(p) {
+  p.x += p.vx;
+  p.y += p.vy;
+
+  if (p.id === 'flyfish' && p.vy > 0 && p.y < WATER_Y - 12 && p.glideFuel > 0) {
+    p.glideFuel--;
+    p.vy = Math.min(p.vy + GRAVITY * 0.25, 1.35);
+    p.rot = Math.atan2(p.vy, p.vx);
+  } else {
+    p.vy += GRAVITY;
+    p.rot += 0.24;
+  }
+}
+
+function isOutOfViewport(x, y) {
+  const margin = 40;
+  return x < -margin || x > canvas.width + margin || y < -180 || y > canvas.height + margin;
+}
+
+function createSingleBoss(offsetX = 0) {
+  return {
+    type: 'squidhouse', name: '🗿 章鱼哥的房子',
+    x: canvas.width + 40 + offsetX, y: WATER_Y - 76, w: 68, h: 98,
+    hp: 600, maxHp: 600, speed: 0.36,
+    color: '#576574', isBoss: true, fleeAway: false, stunTimer: 0, dragged: false
+  };
+}
+
+function spawnEnemy() {
+  const enemyCap = getEnemyCap();
+  if (state.enemies.length >= enemyCap) return;
+
+  const bossCap = getBossCap();
+  const activeBoss = getActiveBossCount();
+
+  // 每杀24个怪触发一次章鱼哥的房子波次，且随每100杀提升每波Boss上限
+  if (state.score > 0 && state.score % 24 === 0 && state.lastBossTier !== state.score) {
+    state.lastBossTier = state.score;
+    const canSpawn = Math.min(bossCap - activeBoss, enemyCap - state.enemies.length);
+    if (canSpawn > 0) {
+      for (let b = 0; b < canSpawn; b++) {
+        state.enemies.push(createSingleBoss(b * 86));
+      }
+      spawnFloatText(canvas.width - 210, 120, `⚠️ 章鱼哥的房子出动 x${canSpawn}（600血硬骨头）！`, '#ff6b81', 105);
+      return;
+    }
+  }
+
+  const roll = Math.random();
+  let enemy;
+  if (roll < 0.34) {
+    enemy = {
+      type: 'normal', name: '咸鱼僵尸',
+      x: canvas.width + 30, y: WATER_Y - 26, w: 34, h: 48,
+      hp: 40, maxHp: 40, speed: 1.0 + Math.random() * 0.4,
+      color: '#4cd137', fleeAway: false, stunTimer: 0, dragged: false
+    };
+  } else if (roll < 0.55) {
+    enemy = {
+      type: 'rider', name: '🐟 鱼人鱼骑士',
+      x: canvas.width + 40, y: WATER_Y - 40, w: 54, h: 62,
+      hp: 85, maxHp: 85, speed: 1.78,
+      color: '#00a8ff', mountColor: '#4cd137',
+      fleeAway: false, stunTimer: 0, dragged: false
+    };
+  } else if (roll < 0.72) {
+    enemy = {
+      type: 'bucket', name: '铁桶鱼人',
+      x: canvas.width + 30, y: WATER_Y - 30, w: 38, h: 52,
+      hp: 100, maxHp: 100, speed: 0.72,
+      color: '#44bd32', hasBucket: true, fleeAway: false, stunTimer: 0, dragged: false
+    };
+  } else if (roll < 0.85) {
+    enemy = {
+      type: 'dancer', name: '络腮胡美鱼人',
+      x: canvas.width + 30, y: WATER_Y - 32, w: 40, h: 54,
+      hp: 75, maxHp: 75, speed: 1.1,
+      color: '#ff6b81', danceTimer: 0, summoned: false, fleeAway: false, stunTimer: 0, dragged: false
+    };
+  } else {
+    enemy = {
+      type: 'mermaidman', name: '🦸‍♂️ 滑翔海超人',
+      x: canvas.width + 30, y: 110 + Math.random() * 35, w: 44, h: 32,
+      hp: 55, maxHp: 55, speed: 1.4, flying: true,
+      color: '#a55eea', fleeAway: false, stunTimer: 0, dragged: false
+    };
+  }
+  state.enemies.push(enemy);
+}
+
+function sendFleeAway(enemy, sayText = '🤢 太臭了，直接熏跑！') {
+  if (!enemy || enemy.isBoss || enemy.flying || enemy.dragged) return;
+  if (!enemy.fleeAway) {
+    enemy.fleeAway = true;
+    enemy.hasBucket = false;
+    spawnFloatText(enemy.x, enemy.y - 18, sayText, '#badc58', 56);
+  }
+}
+
+function sharkScareMount(rider) {
+  const idx = state.enemies.indexOf(rider);
+  if (idx === -1) return;
+
+  AudioSys.play('panic');
+  triggerJuice(4, 7);
+  spawnParticles(rider.x + 25, WATER_Y, '#dff9fb', 16);
+  spawnFloatText(rider.x + 25, rider.y - 26, '🦈 坐骑低头看见水底鲨鱼，甩下骑手狂奔！', '#70a1ff', 85);
+
+  const fallenRider = {
+    type: 'normal', name: '落水骑手',
+    x: rider.x, y: WATER_Y - 26, w: 34, h: 48,
+    hp: 40, maxHp: 40, speed: 0.95,
+    color: '#00a8ff', fleeAway: false, stunTimer: 65, dragged: false
+  };
+  const scaredMount = {
+    type: 'normal', name: '吓跑的坐骑',
+    x: rider.x + 18, y: WATER_Y - 22, w: 44, h: 34,
+    hp: 30, maxHp: 30, speed: 1.0,
+    color: '#4cd137', fleeAway: true, stunTimer: 0, dragged: false
+  };
+  state.enemies.splice(idx, 1, fallenRider, scaredMount);
+}
+
+function saltedScareRider(rider) {
+  const idx = state.enemies.indexOf(rider);
+  if (idx === -1) return;
+
+  AudioSys.play('slap');
+  triggerJuice(3, 5);
+  spawnParticles(rider.x + 14, rider.y + 12, '#badc58', 14);
+  spawnFloatText(rider.x + 14, rider.y - 26, '🤢 骑手被咸鱼熏跑！坐骑不怕臭继续冲！', '#badc58', 85);
+
+  const fleeingRider = {
+    type: 'normal', name: '熏跑的骑手',
+    x: rider.x - 10, y: WATER_Y - 26, w: 34, h: 48,
+    hp: 40, maxHp: 40, speed: 0.95,
+    color: '#00a8ff', fleeAway: true, stunTimer: 0, dragged: false
+  };
+  const stubbornMount = {
+    type: 'normal', name: '硬气坐骑',
+    x: rider.x + 12, y: WATER_Y - 22, w: 44, h: 34,
+    hp: 45, maxHp: 45, speed: 1.35,
+    color: '#4cd137', fleeAway: false, stunTimer: 0, dragged: false
+  };
+  state.enemies.splice(idx, 1, fleeingRider, stubbornMount);
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  if (state.over) return;
+  AudioSys.init();
+  if (e.button === 2) state.rightDown = true;
+  else if (e.button === 0 && state.orbitFishes.length > 0) {
+    state.leftDown = true;
+    state.chargeTime = 0;
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 2) state.rightDown = false;
+  if (e.button === 0 && state.leftDown) {
+    state.leftDown = false;
+    if (!state.over && state.orbitFishes.length > 0) {
+      const fish = state.orbitFishes.shift();
+      const { startX, startY, vx, vy } = getLaunchVelocity(fish.id);
+      FISHER.tilt = 0.48;
+      AudioSys.play(fish.id === 'flyfish' ? 'fly' : 'throw');
+      state.projectiles.push({
+        ...fish,
+        x: startX, y: startY, vx, vy,
+        rot: 0, glideFuel: fish.id === 'flyfish' ? 36 : 0
+      });
+    }
+    state.chargeTime = 0;
+  }
+});
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  state.mouseX = e.clientX - rect.left;
+  state.mouseY = e.clientY - rect.top;
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() === 'r') initGame();
+});
+
+function update() {
+  if (state.over) return;
+  if (state.hitStop > 0) { state.hitStop--; return; }
+  if (state.shake > 0) state.shake *= 0.82;
+
+  state.frame++;
+  FISHER.tilt *= 0.88;
+  if (state.leftDown) state.chargeTime++;
+
+  // 每杀40个怪提示怪上限提升
+  const enemyTier = Math.floor(state.score / 40);
+  if (enemyTier > state.lastEnemyTier && state.score > 0) {
+    state.lastEnemyTier = enemyTier;
+    spawnFloatText(canvas.width / 2, 110, `🔥 击杀达标！场上怪上限升至 ${getEnemyCap()}（Boss上限 ${getBossCap()}）`, '#ff9f43', 95);
+  }
+
+  state.fishTimer += state.rightDown ? 2.7 : 1;
+  if (state.fishTimer >= state.fishCooldown) {
+    state.fishTimer = 0;
+    const newFish = randomFishType();
+    addOrbitFish(newFish, true);
+    spawnFloatText(FISHER.x + 30, FISHER.y - 12, `钓起【${newFish.name}】`, '#ffeaa7', 48);
+    spawnParticles(FISHER.x + 68, WATER_Y, '#ffffff', 6);
+  }
+
+  state.orbitFishes.forEach(f => { f.angle += 0.048; });
+
+  state.spawnTimer++;
+  const spawnInterval = Math.max(58, 155 - state.score * 1.4);
+  if (state.spawnTimer >= spawnInterval) {
+    state.spawnTimer = 0;
+    spawnEnemy();
+  }
+
+  for (let i = state.projectiles.length - 1; i >= 0; i--) {
+    const p = state.projectiles[i];
+    stepProjectilePhysics(p);
+
+    if (isOutOfViewport(p.x, p.y)) {
+      state.projectiles.splice(i, 1);
+      continue;
+    }
+
+    let hit = false;
+    for (let j = state.enemies.length - 1; j >= 0; j--) {
+      const en = state.enemies[j];
+      if (en.dragged || en.fleeAway) continue;
+      if (p.x > en.x - 12 && p.x < en.x + en.w + 12 &&
+          p.y > en.y - 12 && p.y < en.y + en.h + 12) {
+        hit = true;
+        applyFishEffect(p, en, p.x, p.y);
+        break;
+      }
+    }
+
+    if (!hit && p.y >= WATER_Y + 8) {
+      hit = true;
+      spawnParticles(p.x, WATER_Y, '#dff9fb', 10);
+      if (p.id === 'shark') triggerSharkAttack(p.x);
+      else if (p.id === 'puffer') triggerPufferBoom(p.x, WATER_Y, false);
+      else if (p.id === 'flyfish') {
+        spawnFloatText(p.x, WATER_Y - 14, '🐟 小飞鱼滑翔落水', '#70a1ff', 42);
+      }
+    }
+
+    if (hit) {
+      state.projectiles.splice(i, 1);
+    }
+  }
+
+  for (let i = state.sharksAttack.length - 1; i >= 0; i--) {
+    const s = state.sharksAttack[i];
+    s.timer++;
+    if (s.timer < 11) s.y -= 11;
+    else {
+      s.y += 8.5;
+      if (s.target) s.target.y = s.y - 14;
+    }
+    if (s.timer > 36) {
+      if (s.target) {
+        const idx = state.enemies.indexOf(s.target);
+        if (idx !== -1) state.enemies.splice(idx, 1);
+        state.score++;
+      }
+      state.sharksAttack.splice(i, 1);
+    }
+  }
+
+  for (let i = state.enemies.length - 1; i >= 0; i--) {
+    const en = state.enemies[i];
+    if (en.dragged) continue;
+
+    if (en.fleeAway) {
+      en.x += 3.2;
+      if (en.x > canvas.width + 45) {
+        state.enemies.splice(i, 1);
+        state.score++;
+      }
+      continue;
+    }
+
+    if (en.stunTimer > 0) {
+      en.stunTimer--;
+      continue;
+    }
+
+    if (en.type === 'dancer' && !en.summoned && en.x < 650) {
+      en.danceTimer++;
+      if (en.danceTimer === 1) spawnFloatText(en.x, en.y - 20, '♪ 海洋迪斯科！伴舞集合！♪', '#ff9ff3');
+      if (en.danceTimer >= 55 && state.enemies.length < getEnemyCap()) {
+        en.summoned = true;
+        [-52, 52].forEach(offset => {
+          if (state.enemies.length < getEnemyCap()) {
+            state.enemies.push({
+              type: 'normal', name: '伴舞鱼人',
+              x: en.x + offset, y: WATER_Y - 26, w: 32, h: 46,
+              hp: 30, maxHp: 30, speed: 1.15,
+              color: '#7bed9f', fleeAway: false, stunTimer: 0, dragged: false
+            });
+          }
+        });
+      }
+      continue;
+    }
+
+    if (en.flying) {
+      en.x -= en.speed;
+      en.y += Math.sin(state.frame * 0.08 + en.x * 0.02) * 0.6;
+      if (en.x < BOAT.x + BOAT.w + 40 && en.y < WATER_Y - 24) en.y += 1.6;
+    } else if (en.x > BOAT.x + BOAT.w - 8) {
+      en.x -= en.speed;
+    }
+
+    if (en.x <= BOAT.x + BOAT.w - 6) {
+      BOAT.hp -= en.isBoss ? 0.34 : (en.type === 'rider' ? 0.24 : 0.16);
+      if (state.frame % 28 === 0) spawnParticles(BOAT.x + BOAT.w, WATER_Y, '#e17055', 5);
+      if (BOAT.hp <= 0) { BOAT.hp = 0; state.over = true; }
+    }
+  }
+
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.16; pt.life--;
+    if (pt.life <= 0) state.particles.splice(i, 1);
+  }
+  for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+    const ft = state.floatTexts[i];
+    ft.y += ft.vy; ft.life--;
+    if (ft.life <= 0) state.floatTexts.splice(i, 1);
+  }
+}
+
+function applyFishEffect(fish, enemy, hitX, hitY) {
+  if (fish.id === 'salted') {
+    const targets = [enemy];
+    let nearest = null;
+    let bestD = 95;
+    for (const other of state.enemies) {
+      if (other !== enemy && !other.dragged && !other.fleeAway && !other.isBoss && !other.flying) {
+        const d = Math.abs((other.x + other.w/2) - (enemy.x + enemy.w/2));
+        if (d < bestD) { bestD = d; nearest = other; }
+      }
+    }
+    if (nearest) targets.push(nearest);
+
+    for (const t of targets) {
+      if (t.isBoss) {
+        AudioSys.play('slap');
+        triggerJuice(2, 3);
+        t.hp -= 12;
+        spawnFloatText(t.x + 20, t.y - 10, '🤢 拿咸鱼拍石像，只刮出12点霉斑', '#badc58');
+      } else if (t.type === 'rider') {
+        saltedScareRider(t);
+      } else {
+        AudioSys.play('slap');
+        triggerJuice(3, 5);
+        const lines = ['🤢 熏跑了！', '🤢 太臭撤退！', '🤢 连带熏跑！'];
+        sendFleeAway(t, lines[Math.floor(Math.random() * lines.length)]);
+        spawnParticles(t.x + 15, t.y + 15, '#badc58', 12);
+      }
+    }
+  } else if (fish.id === 'shark') {
+    if (enemy.type === 'rider') {
+      sharkScareMount(enemy);
+    } else if (enemy.flying) {
+      AudioSys.play('slap');
+      enemy.hp -= 40;
+      enemy.y += 35;
+      spawnFloatText(enemy.x, enemy.y - 15, '🦈 鲨鱼跳起来咬掉了海超人的披风！', '#70a1ff');
+    } else if (enemy.isBoss) {
+      AudioSys.play('clang');
+      triggerJuice(3, 5);
+      enemy.hp -= 20;
+      spawnFloatText(enemy.x + 25, enemy.y - 15, '🦷 鲨鱼咬不动石像房子，只蹭掉20血', '#ff7675');
+    } else {
+      triggerSharkAttack(enemy.x, enemy);
+    }
+  } else if (fish.id === 'puffer') {
+    triggerPufferBoom(hitX, hitY, true);
+  } else if (fish.id === 'flyfish') {
+    AudioSys.play('slap');
+    triggerJuice(4, 7);
+    spawnParticles(hitX, hitY, '#70a1ff', 16);
+    if (enemy.flying) {
+      const dmg = 65 * 2;
+      enemy.hp -= dmg;
+      enemy.y += 45;
+      spawnFloatText(enemy.x, enemy.y - 18, `⚡ 小飞鱼正中海超人！双倍(-${dmg})`, '#ffeaa7');
+    } else if (enemy.type === 'rider') {
+      const dmg = 45 * 2;
+      enemy.hp -= dmg;
+      spawnFloatText(enemy.x, enemy.y - 18, `⚡ 小飞鱼正中骑士！双倍(-${dmg})`, '#ffeaa7');
+    } else if (enemy.isBoss) {
+      const dmg = 18 * 2;
+      enemy.hp -= dmg;
+      spawnFloatText(enemy.x + 20, enemy.y - 12, `⚡ 小飞鱼正中石像！双倍(-${dmg})`, '#ffeaa7');
+    } else {
+      const dmg = 35 * 2;
+      enemy.hp -= dmg;
+      enemy.x += 28;
+      spawnFloatText(enemy.x, enemy.y - 15, `⚡ 小飞鱼正中！双倍伤害(-${dmg})`, '#ffeaa7');
+    }
+  }
+
+  cleanupDeadEnemies();
+}
+
+function cleanupDeadEnemies() {
+  for (let i = state.enemies.length - 1; i >= 0; i--) {
+    if (state.enemies[i].hp <= 0) {
+      spawnParticles(state.enemies[i].x + 15, state.enemies[i].y + 20, '#ff6b81', 16);
+      state.enemies.splice(i, 1);
+      state.score++;
+    }
+  }
+}
+
+function triggerSharkAttack(x, directTarget = null) {
+  let target = directTarget;
+  if (!target) {
+    let minDist = 145;
+    for (const en of state.enemies) {
+      if (!en.dragged && !en.fleeAway && !en.flying && !en.isBoss) {
+        const d = Math.abs((en.x + en.w / 2) - x);
+        if (d < minDist) { minDist = d; target = en; }
+      }
+    }
+  }
+
+  if (target && target.type === 'rider') {
+    sharkScareMount(target);
+    return;
+  }
+
+  if (target && !target.isBoss && !target.flying) {
+    AudioSys.play('bite');
+    triggerJuice(4, 7);
+    target.dragged = true;
+    spawnFloatText(target.x, target.y - 25, '🦈 救命！被拖进海底啦！', '#ff7675');
+    spawnParticles(target.x + 15, WATER_Y, '#ffffff', 18);
+    state.sharksAttack.push({ x: target.x, y: WATER_Y + 95, timer: 0, target });
+  } else {
+    spawnFloatText(x, WATER_Y - 12, '鲨鱼扑了个空...', '#dfe6e9', 42);
+  }
+}
+
+function triggerPufferBoom(x, y, antiHouseBonus = false) {
+  AudioSys.play('boom');
+  triggerJuice(4, 9);
+  spawnParticles(x, y, '#fbc531', 28);
+  spawnParticles(x, y, '#ff793f', 16);
+  spawnFloatText(x, y - 22, '💥 刺豚爆破！', '#ffd32a');
+
+  for (let i = state.enemies.length - 1; i >= 0; i--) {
+    const en = state.enemies[i];
+    if (en.dragged) continue;
+    if (Math.hypot((en.x + en.w/2) - x, (en.y + en.h/2) - y) < 150) {
+      en.hp -= (en.isBoss && antiHouseBonus) ? 98 : 74;
+      if (!en.isBoss) en.x += 50;
+      en.hasBucket = false;
+    }
+  }
+  cleanupDeadEnemies();
+}
+
+function draw() {
+  ctx.save();
+  if (state.shake > 0.5) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#82ccdd';
+  ctx.fillRect(0, 0, canvas.width, WATER_Y);
+  ctx.fillStyle = '#f6e58d';
+  ctx.beginPath(); ctx.arc(840, 82, 34, 0, Math.PI * 2); ctx.fill();
+
+  const grad = ctx.createLinearGradient(0, WATER_Y, 0, canvas.height);
+  grad.addColorStop(0, 'rgba(30, 144, 255, 0.78)');
+  grad.addColorStop(1, 'rgba(12, 36, 97, 0.96)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, WATER_Y, canvas.width, canvas.height - WATER_Y);
+
+  ctx.strokeStyle = '#dff9fb';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let x = 0; x <= canvas.width; x += 20) {
+    const wy = WATER_Y + Math.sin(x * 0.04 + state.frame * 0.08) * 3;
+    if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+  }
+  ctx.stroke();
+
+  if (state.orbitFishes.length > 0 && !state.over) {
+    const curFish = state.orbitFishes[0];
+    const { startX, startY, vx, vy } = getLaunchVelocity(curFish ? curFish.id : '');
+    const sim = {
+      id: curFish ? curFish.id : '',
+      x: startX, y: startY, vx, vy,
+      rot: 0, glideFuel: (curFish && curFish.id === 'flyfish') ? 36 : 0
+    };
+    const maxSteps = state.leftDown ? 42 : 22;
+    for (let s = 1; s <= maxSteps; s++) {
+      stepProjectilePhysics(sim);
+      if (isOutOfViewport(sim.x, sim.y) || sim.y > WATER_Y + 20) break;
+      if (s % 2 === 0 || state.leftDown) {
+        ctx.fillStyle = state.leftDown ? `rgba(255, 209, 102, ${1 - s / (maxSteps + 6)})` : 'rgba(255, 255, 255, 0.45)';
+        ctx.beginPath();
+        ctx.arc(sim.x, sim.y, state.leftDown ? 3.2 : 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  ctx.fillStyle = '#8c5319';
+  ctx.fillRect(BOAT.x, BOAT.y, BOAT.w, BOAT.h);
+  ctx.strokeStyle = '#4a2805'; ctx.lineWidth = 3;
+  ctx.strokeRect(BOAT.x, BOAT.y, BOAT.w, BOAT.h);
+
+  ctx.save();
+  ctx.translate(FISHER.x + FISHER.w / 2, FISHER.y + FISHER.h);
+  ctx.rotate(FISHER.tilt);
+  ctx.fillStyle = '#f9ca24';
+  ctx.fillRect(-FISHER.w / 2, -FISHER.h, FISHER.w, FISHER.h);
+  ctx.fillStyle = '#1e272e';
+  ctx.beginPath();
+  ctx.arc(4, -FISHER.h + 13, 4.5, 0, Math.PI * 2);
+  ctx.arc(13, -FISHER.h + 12, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#d35400'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(10, -22); ctx.lineTo(68, -58); ctx.stroke();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(68, -58); ctx.lineTo(68, 55 + Math.sin(state.frame * 0.1) * 8); ctx.stroke();
+  ctx.restore();
+
+  const pct = state.fishTimer / state.fishCooldown;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillRect(FISHER.x - 8, FISHER.y - 16, 50, 6);
+  ctx.fillStyle = state.rightDown ? '#ff9f43' : '#1dd1a1';
+  ctx.fillRect(FISHER.x - 8, FISHER.y - 16, 50 * pct, 6);
+
+  const centerX = FISHER.x - 14;
+  const centerY = FISHER.y + 12;
+  state.orbitFishes.forEach((f, idx) => {
+    const a = f.angle + (idx * Math.PI * 2) / state.orbitFishes.length;
+    const fx = centerX + Math.cos(a) * 44;
+    const fy = centerY + Math.sin(a) * 34;
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(a + Math.PI / 2);
+    ctx.fillStyle = f.color;
+    ctx.fillRect(-f.w / 2, -f.h / 2, f.w, f.h);
+    ctx.strokeStyle = f.border; ctx.lineWidth = 2;
+    ctx.strokeRect(-f.w / 2, -f.h / 2, f.w, f.h);
+    ctx.fillStyle = f.id === 'shark' ? '#fff' : '#1e272e';
+    ctx.font = 'bold 10px Microsoft YaHei';
+    ctx.textAlign = 'center';
+    ctx.fillText(f.name, 0, 4);
+    ctx.restore();
+  });
+
+  state.enemies.forEach((en, idx) => {
+    ctx.save();
+    const wobble = en.type === 'dancer' && !en.summoned
+      ? Math.sin(state.frame * 0.35) * 0.25
+      : Math.sin(state.frame * 0.14 + en.x * 0.05) * (en.type === 'rider' ? 0.12 : 0.07);
+    ctx.translate(en.x + en.w / 2, en.y + en.h);
+    ctx.rotate(wobble);
+
+    if (en.type === 'rider') {
+      ctx.fillStyle = en.mountColor;
+      ctx.fillRect(-en.w / 2, -26, en.w, 26);
+      ctx.strokeStyle = '#1e272e'; ctx.lineWidth = 2;
+      ctx.strokeRect(-en.w / 2, -26, en.w, 26);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(-en.w / 2 + 6, -10, 8, 8);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(-en.w / 2 + 8, -5, 4, 4);
+
+      ctx.fillStyle = en.color;
+      ctx.fillRect(-14, -en.h, 28, 36);
+      ctx.strokeRect(-14, -en.h, 28, 36);
+      ctx.strokeStyle = '#ffeaa7'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-10, -42); ctx.lineTo(-36, -46); ctx.stroke();
+    } else {
+      ctx.fillStyle = en.color;
+      ctx.fillRect(-en.w / 2, -en.h, en.w, en.h);
+      ctx.strokeStyle = '#1e272e'; ctx.lineWidth = 2;
+      ctx.strokeRect(-en.w / 2, -en.h, en.w, en.h);
+    }
+
+    if (en.hasBucket) {
+      ctx.fillStyle = '#7f8fa6';
+      ctx.fillRect(-en.w / 2 - 2, -en.h - 14, en.w + 4, 16);
+      ctx.strokeRect(-en.w / 2 - 2, -en.h - 14, en.w + 4, 16);
+    }
+    if (en.isBoss) {
+      ctx.fillStyle = '#3d3d3d';
+      ctx.fillRect(-8, -en.h + 28, 16, 34);
+      ctx.fillStyle = '#2f3640';
+      ctx.fillRect(-34, -en.h - 24, 68, 7);
+      ctx.fillStyle = '#ff4757';
+      ctx.fillRect(-34, -en.h - 24, 68 * Math.max(0, en.hp / en.maxHp), 7);
+    }
+
+    const labelOffset = (idx % 2) * 12;
+    ctx.fillStyle = en.stunTimer > 0 ? '#ffd166' : '#fff';
+    ctx.font = '11px Microsoft YaHei';
+    ctx.textAlign = 'center';
+    const label = en.stunTimer > 0 ? `${en.name}(晕)` : en.name;
+    ctx.fillText(label, 0, -en.h - (en.hasBucket ? 20 : 7) - labelOffset);
+    ctx.restore();
+  });
+
+  state.projectiles.forEach(p => {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    ctx.strokeStyle = p.border; ctx.lineWidth = 2;
+    ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    if (p.id === 'flyfish') {
+      ctx.fillStyle = '#dff9fb';
+      const flap = Math.sin(state.frame * 0.5) * 4;
+      ctx.fillRect(-6, -10 + flap * 0.3, 12, 5);
+    }
+    ctx.restore();
+  });
+
+  state.sharksAttack.forEach(s => {
+    ctx.save();
+    ctx.translate(s.x + 18, s.y);
+    ctx.fillStyle = '#2f3640';
+    ctx.beginPath(); ctx.moveTo(0, -35); ctx.lineTo(24, 30); ctx.lineTo(-24, 30); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(-12, -18, 24, 10);
+    ctx.restore();
+  });
+
+  state.particles.forEach(pt => {
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+  });
+  state.floatTexts.forEach(ft => {
+    ctx.font = 'bold 14px Microsoft YaHei';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.72)';
+    ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+  });
+
+  ctx.fillStyle = 'rgba(20, 24, 36, 0.84)';
+  ctx.fillRect(16, 14, 435, 74);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 15px Microsoft YaHei';
+  ctx.textAlign = 'left';
+  ctx.fillText(`小船耐久: ${Math.ceil(BOAT.hp)} / ${BOAT.maxHp}`, 28, 36);
+  ctx.fillStyle = '#ffd166';
+  ctx.fillText(`击退鱼人: ${state.score}   背后弹药: ${state.orbitFishes.length}/6`, 28, 58);
+  ctx.fillStyle = '#a9b7d0';
+  ctx.font = '12px Microsoft YaHei';
+  ctx.fillText(`场上怪上限: ${getEnemyCap()}/10   每波Boss上限: ${getBossCap()}`, 28, 78);
+
+  ctx.fillStyle = '#2f3640';
+  ctx.fillRect(180, 24, 250, 14);
+  ctx.fillStyle = BOAT.hp > 35 ? '#2ed573' : '#ff4757';
+  ctx.fillRect(180, 24, 250 * (BOAT.hp / BOAT.maxHp), 14);
+
+  if (state.over) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.74)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ff6b81';
+    ctx.font = 'bold 40px Microsoft YaHei';
+    ctx.textAlign = 'center';
+    ctx.fillText('小木船被鱼人啃沉啦！', canvas.width / 2, canvas.height / 2 - 20);
+    ctx.fillStyle = '#fff';
+    ctx.font = '19px Microsoft YaHei';
+    ctx.fillText(`本局击退 ${state.score} 只僵尸鱼人 —— 按 R 键重新出航`, canvas.width / 2, canvas.height / 2 + 28);
+  }
+  ctx.restore();
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+initGame();
+loop();
+</script>
+</body>
+</html>
